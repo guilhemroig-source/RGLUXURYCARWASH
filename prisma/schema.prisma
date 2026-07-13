@@ -1,0 +1,298 @@
+// Schéma de données — RG Luxury Car Wash
+// Réservation en ligne + CRM
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- Authentification admin ---
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String // hash bcrypt
+  role      String   @default("ADMIN")
+  createdAt DateTime @default(now())
+}
+
+// --- Catalogue ---
+model VehicleCategory {
+  id       String         @id @default(cuid())
+  label    String // Compacte, Berline, Break & SUV
+  sortKey  Int            @default(0)
+  prices   ServicePrice[]
+  vehicles Vehicle[]
+  bookings Booking[]
+}
+
+model Service {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  durationMin Int
+  active      Boolean        @default(true)
+  sortKey     Int            @default(0)
+  prices      ServicePrice[]
+  bookings    Booking[]
+}
+
+// Prix d'un service pour une catégorie de véhicule (grille tarifaire)
+model ServicePrice {
+  id         String          @id @default(cuid())
+  service    Service         @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId  String
+  category   VehicleCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId String
+  price      Float
+
+  @@unique([serviceId, categoryId])
+}
+
+// --- Options / suppléments à la carte ---
+enum OptionGroup {
+  INTERIEUR
+  EXTERIEUR
+  BOTH // applicable intérieur & extérieur
+}
+
+model ServiceOption {
+  id          String          @id @default(cuid())
+  name        String
+  price       Float
+  group       OptionGroup
+  hasQuantity Boolean         @default(false) // ex. nombre de sièges bébé
+  active      Boolean         @default(true)
+  sortKey     Int             @default(0)
+  bookings    BookingOption[]
+}
+
+// Option choisie sur un rendez-vous (avec snapshot prix/nom)
+model BookingOption {
+  id        String         @id @default(cuid())
+  booking   Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String
+  option    ServiceOption? @relation(fields: [optionId], references: [id])
+  optionId  String?
+  name      String // snapshot
+  price     Float // snapshot prix unitaire
+  quantity  Int            @default(1)
+}
+
+// --- CRM ---
+model Customer {
+  id        String    @id @default(cuid())
+  firstName String
+  lastName  String?
+  phone     String
+  email     String?
+  notes     String?
+  createdAt DateTime  @default(now())
+
+  loyaltyPoints  Int       @default(0) // tampons fidélité accumulés
+  lastReminderAt DateTime? // dernier rappel "nettoyez votre voiture"
+
+  vehicles Vehicle[]
+  bookings Booking[]
+  invoices Invoice[]
+  vouchers Voucher[]
+
+  @@index([phone])
+}
+
+model Vehicle {
+  id         String           @id @default(cuid())
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  category   VehicleCategory? @relation(fields: [categoryId], references: [id])
+  categoryId String?
+  makeModel  String? // ex. Renault Clio
+  plate      String?
+  color      String?
+  bookings   Booking[]
+}
+
+// --- Réservations ---
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+model Booking {
+  id          String          @id @default(cuid())
+  startAt     DateTime
+  endAt       DateTime
+  durationMin Int
+  status      BookingStatus   @default(PENDING)
+  price       Float // prix figé au moment de la réservation (après remise)
+  discount    Float           @default(0) // remise appliquée via un code promo
+
+  service    Service         @relation(fields: [serviceId], references: [id])
+  serviceId  String
+  category   VehicleCategory @relation(fields: [categoryId], references: [id])
+  categoryId String
+
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id])
+  vehicleId  String?
+
+  source    String   @default("ONLINE") // ONLINE | ADMIN
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  countedForLoyalty Boolean   @default(false) // tampon fidélité déjà attribué ?
+  reminderSentAt    DateTime? // rappel de RDV (J-1) envoyé ?
+
+  voucher   Voucher? @relation(fields: [voucherId], references: [id])
+  voucherId String? // bon appliqué à cette réservation
+
+  options BookingOption[]
+
+  invoice Invoice?
+
+  @@index([startAt])
+}
+
+// --- Disponibilités ---
+// Horaires d'ouverture par jour (weekday: 0 = dimanche ... 6 = samedi)
+model BusinessHours {
+  id       String  @id @default(cuid())
+  weekday  Int     @unique
+  isOpen   Boolean @default(true)
+  openMin  Int // minutes depuis minuit (ex. 7h = 420)
+  closeMin Int // ex. 18h = 1080
+}
+
+// Fermetures / congés ponctuels
+model TimeOff {
+  id      String   @id @default(cuid())
+  startAt DateTime
+  endAt   DateTime
+  reason  String?
+}
+
+// --- Facturation ---
+enum InvoiceStatus {
+  DRAFT // brouillon
+  ISSUED // émise
+  PAID // payée
+  CANCELLED // annulée
+}
+
+model Invoice {
+  id       String        @id @default(cuid())
+  number   String        @unique // ex. 2026-0001
+  status   InvoiceStatus @default(DRAFT)
+  issuedAt DateTime      @default(now())
+
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+
+  // Lien optionnel vers la prestation facturée
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  bookingId String?  @unique
+
+  // Coordonnées de facturation (modifiables, indépendantes de la fiche client)
+  billingName    String
+  billingAddress String?
+  billingEmail   String?
+
+  // Montants (recalculés à chaque sauvegarde, stockés pour archivage)
+  vatRate   Float @default(0) // % de TVA (0 = TVA non applicable, art. 293 B du CGI)
+  subtotal  Float @default(0)
+  vatAmount Float @default(0)
+  total     Float @default(0)
+
+  notes String?
+
+  lines     InvoiceLine[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model InvoiceLine {
+  id          String  @id @default(cuid())
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId   String
+  description String
+  quantity    Float   @default(1)
+  unitPrice   Float   @default(0)
+  sortKey     Int     @default(0)
+}
+
+// --- Bons / récompenses (fidélité + roue de la fortune) ---
+enum VoucherKind {
+  FREE_SERVICE // prestation offerte
+  PERCENT // remise en %
+  AMOUNT // remise en €
+}
+
+enum VoucherStatus {
+  ACTIVE
+  USED
+  EXPIRED
+}
+
+enum VoucherSource {
+  LOYALTY // carte de fidélité
+  WHEEL // roue de la fortune
+  MANUAL // créé à la main
+}
+
+model Voucher {
+  id     String        @id @default(cuid())
+  code   String        @unique // ex. RG-7F3K9
+  label  String // ex. "-20 %" ou "Nettoyage extérieur offert"
+  kind   VoucherKind
+  value  Float         @default(0) // % ou € (0 pour FREE_SERVICE)
+  status VoucherStatus @default(ACTIVE)
+  source VoucherSource
+
+  // Bénéficiaire (client connu ou simple email/téléphone via la roue)
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  customerId String?
+  email      String?
+  phone      String?
+
+  expiresAt DateTime?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  bookings Booking[] // réservations ayant utilisé ce bon
+
+  @@index([code])
+}
+
+// --- Prospects (réservations abandonnées) ---
+// Coordonnées capturées quand un visiteur saisit ses infos mais ne finalise
+// pas sa réservation, pour pouvoir le relancer.
+model Lead {
+  id        String  @id @default(cuid())
+  firstName String
+  lastName  String?
+  phone     String?
+  email     String  @unique
+
+  // Contexte de la réservation abandonnée
+  serviceName  String? // nom de la prestation choisie
+  categoryLabel String? // gabarit choisi
+  startISO     String? // créneau choisi (ISO) si sélectionné
+  step         Int     @default(0) // dernière étape atteinte
+
+  converted     Boolean   @default(false) // réservation finalement confirmée ?
+  relanceSentAt DateTime? // email de relance envoyé ?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([converted])
+}
