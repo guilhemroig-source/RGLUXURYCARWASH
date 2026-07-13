@@ -2,7 +2,7 @@
 export const BUSINESS = {
   name: "RG Luxury Car Wash",
   tagline: "Nettoyage automobile haut de gamme à Narbonne",
-  address: "Rue des Cistes, 11100 Narbonne",
+  address: "PROVILOG — ZI La Coupe, Rue Antoine Laurent de Lavoisier, 11100 Narbonne",
   phone: "07 56 97 10 33",
   phoneHref: "tel:+33756971033",
   email: "contact@rgluxurycarwash.com",
@@ -15,7 +15,7 @@ export const BUSINESS = {
 
   // --- SEO / données structurées (schema.org) ---
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rgluxurycarwash.com",
-  streetAddress: "Rue des Cistes",
+  streetAddress: "ZI La Coupe, Rue Antoine Laurent de Lavoisier",
   postalCode: "11100",
   addressLocality: "Narbonne",
   addressRegion: "Occitanie",
