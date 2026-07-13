@@ -12,6 +12,27 @@ export const BUSINESS = {
     { days: "Samedi", hours: "8h00 – 17h00" },
     { days: "Dimanche", hours: "Fermé" },
   ],
+
+  // --- SEO / données structurées (schema.org) ---
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rgluxurycarwash.fr",
+  streetAddress: "Rue des Cistes",
+  postalCode: "11100",
+  addressLocality: "Narbonne",
+  addressRegion: "Occitanie",
+  addressCountry: "FR",
+  // Coordonnées approximatives de Narbonne — à affiner avec l'adresse exacte
+  geo: { lat: 43.1765, lng: 2.9986 },
+  priceRange: "€€",
+  rating: { value: 5.0, count: 70 },
+  // Horaires lisibles par les moteurs (schema.org openingHoursSpecification)
+  openingHours: [
+    {
+      days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: "07:00",
+      closes: "18:00",
+    },
+    { days: ["Saturday"], opens: "08:00", closes: "17:00" },
+  ],
 } as const;
 
 export const WEEKDAYS = [

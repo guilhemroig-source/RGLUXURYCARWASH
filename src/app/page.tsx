@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WheelPopup } from "@/components/wheel-popup";
 import { HeroReviews } from "@/components/hero-reviews";
+import { StructuredData } from "@/components/structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <StructuredData services={services} />
       <SiteHeader />
 
       {/* HERO */}

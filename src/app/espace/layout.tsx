@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 
-export const metadata = { title: "Espace membre — RG Luxury Car Wash" };
+export const metadata = {
+  title: "Espace membre — RG Luxury Car Wash",
+  robots: { index: false, follow: false },
+};
 
 export default function EspaceLayout({
   children,

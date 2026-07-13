@@ -2,7 +2,10 @@ import Link from "next/link";
 import { LoginForm } from "./login-form";
 import { Logo } from "@/components/logo";
 
-export const metadata = { title: "Connexion admin — RG Luxury Car Wash" };
+export const metadata = {
+  title: "Connexion admin — RG Luxury Car Wash",
+  robots: { index: false, follow: false },
+};
 
 export default function LoginPage() {
   return (

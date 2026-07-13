@@ -3,7 +3,10 @@ import { requireAuth } from "@/lib/auth-guard";
 import { Logo } from "@/components/logo";
 import { logout } from "./actions";
 
-export const metadata = { title: "Admin — RG Luxury Car Wash" };
+export const metadata = {
+  title: "Admin — RG Luxury Car Wash",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,
