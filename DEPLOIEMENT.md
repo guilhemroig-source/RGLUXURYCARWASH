@@ -7,7 +7,7 @@ nécessitent **vos comptes** GitHub / Railway / OVH).
 ## 0. Prérequis
 - Un compte **GitHub** (pour héberger le code).
 - Un compte **Railway** (https://railway.app).
-- L'accès à la zone DNS du domaine **rgluxurycarwash.fr** chez **OVH**.
+- L'accès à la zone DNS du domaine **rgluxurycarwash.com** chez **OVH**.
 
 ## 1. Pousser le code sur GitHub
 Depuis `~/rg-carwash` :
@@ -31,7 +31,7 @@ gh repo create rg-carwash --private --source=. --push   # ou créez le repo à l
 | `AUTH_SECRET` | une clé longue — générez : `openssl rand -base64 32` |
 | `ADMIN_EMAIL` | `admin@rgluxurycarwash.fr` (ou le vôtre) |
 | `ADMIN_PASSWORD` | un mot de passe fort (pour la 1ʳᵉ connexion admin) |
-| `NEXT_PUBLIC_SITE_URL` | `https://rgluxurycarwash.fr` |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.rgluxurycarwash.com` |
 | `CRON_SECRET` | une chaîne secrète (pour l'endpoint de rappels) |
 | `BREVO_API_KEY` | votre clé API Brevo (laisser vide = pas d'envoi d'emails) |
 | `BREVO_SENDER_EMAIL` | un expéditeur **validé** dans Brevo |
@@ -49,11 +49,11 @@ Déjà fait : la base **prod Neon** contient le compte admin, le catalogue
 
 ## 6. Domaine OVH
 1. Railway → service web → **Settings** → **Networking** → **Custom Domain** →
-   ajoutez `www.rgluxurycarwash.fr`. Railway affiche une **cible CNAME**.
-2. Dans OVH → zone DNS de `rgluxurycarwash.fr` :
+   ajoutez `www.rgluxurycarwash.com`. Railway affiche une **cible CNAME**.
+2. Dans OVH → zone DNS de `rgluxurycarwash.com` :
    - **CNAME** `www` → la cible fournie par Railway.
-   - Domaine racine (`rgluxurycarwash.fr`) : créez une **redirection** vers
-     `https://www.rgluxurycarwash.fr` (OVH → Redirection), ou un enregistrement
+   - Domaine racine (`rgluxurycarwash.com`) : créez une **redirection** vers
+     `https://www.rgluxurycarwash.com` (OVH → Redirection), ou un enregistrement
      A/ALIAS selon ce que Railway indique.
 3. Patientez la propagation DNS (quelques minutes à quelques heures). HTTPS est
    automatique côté Railway.
@@ -63,7 +63,7 @@ Déjà fait : la base **prod Neon** contient le compte admin, le catalogue
 L'app expose `GET /api/cron/reminders?token=CRON_SECRET` (rappels de RDV J‑1 +
 relances « nettoyez votre voiture »). Planifiez un appel quotidien, au choix :
 - **cron-job.org** (gratuit) : nouvelle tâche, URL
-  `https://www.rgluxurycarwash.fr/api/cron/reminders?token=VOTRE_CRON_SECRET`,
+  `https://www.rgluxurycarwash.com/api/cron/reminders?token=VOTRE_CRON_SECRET`,
   fréquence 1×/jour (ex. 8h).
 - ou un service **Cron** Railway qui fait un `curl` de cette URL.
 

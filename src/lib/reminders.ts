@@ -16,7 +16,7 @@ export const ABANDON_RELANCE_AFTER_MIN = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
 function siteUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "https://rgluxurycarwash.fr";
+  return process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rgluxurycarwash.com";
 }
 
 export type ReminderRun = { candidates: number; sent: number };

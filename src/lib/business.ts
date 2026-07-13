@@ -5,7 +5,7 @@ export const BUSINESS = {
   address: "Rue des Cistes, 11100 Narbonne",
   phone: "07 56 97 10 33",
   phoneHref: "tel:+33756971033",
-  email: "contact@rgluxurycarwash.fr",
+  email: "contact@rgluxurycarwash.com",
   googleReviewUrl: "https://g.page/r/CUXsCiy1F2FxEAE/review",
   hoursLabel: [
     { days: "Lundi – Vendredi", hours: "7h00 – 18h00" },
@@ -14,7 +14,7 @@ export const BUSINESS = {
   ],
 
   // --- SEO / données structurées (schema.org) ---
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rgluxurycarwash.fr",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rgluxurycarwash.com",
   streetAddress: "Rue des Cistes",
   postalCode: "11100",
   addressLocality: "Narbonne",
