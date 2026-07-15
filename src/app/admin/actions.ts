@@ -70,6 +70,16 @@ export async function runRemindersAction() {
   return { sent: appointment.sent + reengagement.sent + abandoned.sent };
 }
 
+/** Change le statut d'une demande de devis (NEW / HANDLED). */
+export async function setQuoteStatus(id: string, status: string) {
+  await ensureAuth();
+  if (status !== "NEW" && status !== "HANDLED") {
+    throw new Error("Statut invalide");
+  }
+  await db.quoteRequest.update({ where: { id }, data: { status } });
+  revalidatePath("/admin/devis");
+}
+
 /** Relance manuelle d'un prospect abandonné depuis l'admin. */
 export async function relanceLeadAction(leadId: string) {
   await ensureAuth();

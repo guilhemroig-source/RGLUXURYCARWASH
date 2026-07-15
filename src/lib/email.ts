@@ -190,6 +190,61 @@ export async function sendAppointmentReminder(data: {
   });
 }
 
+export type QuoteEmailData = {
+  serviceName: string;
+  categoryLabel?: string | null;
+  firstName: string;
+  lastName?: string | null;
+  phone: string;
+  email: string;
+  makeModel?: string | null;
+  message?: string | null;
+};
+
+/** Notification interne au commerce : nouvelle demande de devis. */
+export async function sendQuoteRequestToBusiness(
+  data: QuoteEmailData,
+): Promise<void> {
+  const fullName = `${data.firstName} ${data.lastName ?? ""}`.trim();
+  const body = `
+    <p>Nouvelle demande de devis reçue&nbsp;:</p>
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      <tr><td style="padding:6px 0;color:#6b7280">Prestation</td><td style="text-align:right;font-weight:600">${data.serviceName}</td></tr>
+      ${data.categoryLabel ? `<tr><td style="padding:6px 0;color:#6b7280">Véhicule</td><td style="text-align:right">${data.categoryLabel}</td></tr>` : ""}
+      ${data.makeModel ? `<tr><td style="padding:6px 0;color:#6b7280">Modèle</td><td style="text-align:right">${data.makeModel}</td></tr>` : ""}
+      <tr><td style="padding:6px 0;color:#6b7280">Client</td><td style="text-align:right;font-weight:600">${fullName}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Téléphone</td><td style="text-align:right">${data.phone}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Email</td><td style="text-align:right">${data.email}</td></tr>
+    </table>
+    ${data.message ? `<p style="margin-top:12px"><strong>Message&nbsp;:</strong><br/>${data.message}</p>` : ""}
+    <p style="font-size:13px;color:#6b7280;margin-top:16px">Recontactez le client pour établir le devis.</p>
+  `;
+  await sendEmail({
+    to: [{ email: BUSINESS.email, name: BUSINESS.name }],
+    subject: `Nouvelle demande de devis — ${data.serviceName}`,
+    html: layout("Demande de devis", body),
+  });
+}
+
+/** Accusé de réception envoyé au client après sa demande de devis. */
+export async function sendQuoteConfirmation(
+  data: QuoteEmailData,
+): Promise<void> {
+  const body = `
+    <p>Bonjour ${data.firstName},</p>
+    <p>Nous avons bien reçu votre demande de devis pour&nbsp;: <strong>${data.serviceName}</strong>${
+      data.categoryLabel ? ` (${data.categoryLabel})` : ""
+    }.</p>
+    <p>Notre équipe vous recontacte très rapidement avec une proposition personnalisée.</p>
+    <p style="font-size:13px;color:#6b7280">Une question&nbsp;? Appelez-nous au ${BUSINESS.phone}.</p>
+  `;
+  await sendEmail({
+    to: [{ email: data.email, name: data.firstName }],
+    subject: `Votre demande de devis — ${BUSINESS.name}`,
+    html: layout("Demande de devis reçue ✓", body),
+  });
+}
+
 /** Relance d'une réservation abandonnée (coordonnées saisies, non finalisée). */
 export async function sendAbandonedBookingEmail(data: {
   email: string | null;

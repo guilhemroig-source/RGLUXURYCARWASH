@@ -37,6 +37,9 @@ export default async function AdminLayout({
               <Link href="/admin/prospects" className="hover:text-white">
                 Prospects
               </Link>
+              <Link href="/admin/devis" className="hover:text-white">
+                Devis
+              </Link>
               <Link href="/admin/factures" className="hover:text-white">
                 Factures
               </Link>

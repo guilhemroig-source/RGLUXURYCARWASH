@@ -5,7 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CategoryDTO, ServiceWithPrices, OptionDTO } from "@/lib/catalog";
 import { formatPrice, formatDuration } from "@/lib/format";
-import { getSlots, createReservation, checkVoucher, saveLead } from "./actions";
+import {
+  getSlots,
+  createReservation,
+  checkVoucher,
+  saveLead,
+  createQuoteRequest,
+} from "./actions";
+
+// Étape sentinelle : formulaire de demande de devis (prestations « sur devis »)
+const QUOTE_STEP = 10;
 import type { Slot } from "@/lib/availability";
 import { OptionsPicker, optionsToInput, optionsTotal } from "./options-picker";
 
@@ -47,6 +56,9 @@ export function ReservationWizard({ categories, services, options }: Props) {
   const [voucherError, setVoucherError] = useState<string | null>(null);
   const [voucherPending, setVoucherPending] = useState(false);
 
+  const [message, setMessage] = useState("");
+  const [quoteDone, setQuoteDone] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -57,7 +69,7 @@ export function ReservationWizard({ categories, services, options }: Props) {
 
   // Une réservation est « en cours » dès que le client a commencé et ne l'a pas
   // finalisée : on le prévient avant de quitter la page.
-  const dirty = step > 0 && !done;
+  const dirty = step > 0 && !done && !quoteDone;
 
   useEffect(() => {
     if (!dirty) return;
@@ -195,6 +207,52 @@ export function ReservationWizard({ categories, services, options }: Props) {
     });
   }
 
+  function submitQuote() {
+    if (!serviceId) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await createQuoteRequest({
+        serviceId,
+        categoryId: categoryId ?? undefined,
+        firstName,
+        lastName,
+        phone,
+        email,
+        makeModel,
+        message,
+      });
+      if (res.ok) {
+        setQuoteDone(true);
+      } else {
+        setError(res.error);
+      }
+    });
+  }
+
+  if (quoteDone) {
+    return (
+      <div className="bg-card rounded-2xl shadow-sm p-8 text-center">
+        <div className="mx-auto w-14 h-14 rounded-full bg-success/15 text-success flex items-center justify-center text-3xl">
+          ✓
+        </div>
+        <h2 className="text-xl font-bold mt-4">Demande de devis envoyée !</h2>
+        <p className="text-muted mt-2 text-sm">
+          Merci {firstName}. Nous avons bien reçu votre demande pour{" "}
+          {service?.name}. Notre équipe vous recontacte très rapidement avec une
+          proposition personnalisée.
+        </p>
+        <div className="mt-6">
+          <Link
+            href="/"
+            className="inline-block rounded-full bg-primary text-primary-fg font-semibold px-6 py-2.5 text-sm hover:opacity-90"
+          >
+            Retour à l&apos;accueil
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (done) {
     return (
       <div className="bg-card rounded-2xl shadow-sm p-8 text-center">
@@ -259,7 +317,8 @@ export function ReservationWizard({ categories, services, options }: Props) {
         </div>
       )}
 
-      {/* Stepper */}
+      {/* Stepper (masqué en mode devis) */}
+      {step !== QUOTE_STEP && (
       <ol className="flex items-center gap-2 mb-6 text-xs">
         {STEPS.map((label, i) => (
           <li key={label} className="flex items-center gap-2">
@@ -287,8 +346,65 @@ export function ReservationWizard({ categories, services, options }: Props) {
           </li>
         ))}
       </ol>
+      )}
 
       <div className="bg-card rounded-2xl shadow-sm p-6">
+        {/* Mode devis : formulaire de demande (prestations « sur devis ») */}
+        {step === QUOTE_STEP && (
+          <Section title="Demander un devis">
+            <p className="text-sm text-muted -mt-2 mb-4">
+              {service?.name} — tarif sur devis. Laissez-nous vos coordonnées,
+              nous vous recontactons rapidement.
+            </p>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Field label="Prénom *" value={firstName} onChange={setFirstName} />
+              <Field label="Nom" value={lastName} onChange={setLastName} />
+              <Field label="Téléphone *" value={phone} onChange={setPhone} type="tel" />
+              <Field label="Email *" value={email} onChange={setEmail} type="email" />
+              <Field label="Véhicule (marque / modèle)" value={makeModel} onChange={setMakeModel} />
+            </div>
+            <div className="mt-3">
+              <label className="block text-sm font-medium mb-1">
+                Votre demande (optionnel)
+              </label>
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                rows={3}
+                placeholder="Type de teintage souhaité, teinte, vitres concernées…"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+              />
+            </div>
+
+            {error && (
+              <p className="mt-4 text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">
+                {error}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between mt-6">
+              <BackButton
+                onClick={() => {
+                  setServiceId(null);
+                  setStep(1);
+                }}
+              />
+              <button
+                onClick={submitQuote}
+                disabled={
+                  pending ||
+                  !firstName.trim() ||
+                  phone.trim().length < 6 ||
+                  !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+                }
+                className="rounded-full bg-accent text-accent-fg font-semibold px-7 py-2.5 text-sm hover:opacity-90 disabled:opacity-50"
+              >
+                {pending ? "Envoi…" : "Envoyer ma demande de devis"}
+              </button>
+            </div>
+          </Section>
+        )}
+
         {/* Étape 1 : catégorie */}
         {step === 0 && (
           <Section title="Quel est le gabarit de votre véhicule ?">
@@ -322,7 +438,7 @@ export function ReservationWizard({ categories, services, options }: Props) {
                     key={s.id}
                     onClick={() => {
                       setServiceId(s.id);
-                      setStep(2);
+                      setStep(s.quoteOnly ? QUOTE_STEP : 2);
                     }}
                     className={`w-full rounded-xl border p-4 text-left flex items-start justify-between gap-4 transition hover:border-accent ${
                       serviceId === s.id ? "border-accent ring-2 ring-accent/30" : "border-border"
@@ -337,10 +453,16 @@ export function ReservationWizard({ categories, services, options }: Props) {
                         ~ {formatDuration(s.durationMin)}
                       </span>
                     </span>
-                    {p != null && (
-                      <span className="font-bold whitespace-nowrap">
-                        {formatPrice(p)}
+                    {s.quoteOnly ? (
+                      <span className="font-semibold text-accent whitespace-nowrap">
+                        Sur devis
                       </span>
+                    ) : (
+                      p != null && (
+                        <span className="font-bold whitespace-nowrap">
+                          {formatPrice(p)}
+                        </span>
+                      )
                     )}
                   </button>
                 );

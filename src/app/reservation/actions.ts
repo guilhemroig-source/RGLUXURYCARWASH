@@ -12,6 +12,10 @@ import {
   computeVoucherDiscount,
 } from "@/lib/vouchers";
 import { captureLead, markLeadConverted } from "@/lib/leads";
+import {
+  sendQuoteRequestToBusiness,
+  sendQuoteConfirmation,
+} from "@/lib/email";
 
 // Récupère les créneaux disponibles pour un service + un jour donné
 export async function getSlots(
@@ -114,4 +118,70 @@ export async function saveLead(input: {
   step?: number;
 }): Promise<void> {
   await captureLead(input);
+}
+
+export type QuoteInput = {
+  serviceId: string;
+  categoryId?: string;
+  firstName: string;
+  lastName?: string;
+  phone: string;
+  email: string;
+  makeModel?: string;
+  message?: string;
+};
+
+export type QuoteResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Enregistre une demande de devis pour une prestation « sur devis » (teintage).
+ * Vérifie que la prestation est bien en mode devis, stocke la demande, et
+ * envoie une notification au commerce + un accusé au client.
+ */
+export async function createQuoteRequest(
+  input: QuoteInput,
+): Promise<QuoteResult> {
+  const email = (input.email ?? "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return { ok: false, error: "Un email valide est obligatoire." };
+  }
+  if (!input.firstName.trim() || input.phone.trim().length < 6) {
+    return { ok: false, error: "Nom et téléphone requis." };
+  }
+
+  const service = await db.service.findUnique({
+    where: { id: input.serviceId },
+    select: { name: true, active: true, quoteOnly: true },
+  });
+  if (!service || !service.active || !service.quoteOnly) {
+    return { ok: false, error: "Prestation indisponible." };
+  }
+
+  let categoryLabel: string | null = null;
+  if (input.categoryId) {
+    const cat = await db.vehicleCategory.findUnique({
+      where: { id: input.categoryId },
+      select: { label: true },
+    });
+    categoryLabel = cat?.label ?? null;
+  }
+
+  const data = {
+    serviceName: service.name,
+    categoryLabel,
+    firstName: input.firstName.trim(),
+    lastName: input.lastName?.trim() || null,
+    phone: input.phone.trim(),
+    email,
+    makeModel: input.makeModel?.trim() || null,
+    message: input.message?.trim() || null,
+  };
+
+  await db.quoteRequest.create({ data });
+
+  // Emails (ne bloquent pas la demande en cas d'échec)
+  await sendQuoteRequestToBusiness(data);
+  await sendQuoteConfirmation(data);
+
+  return { ok: true };
 }

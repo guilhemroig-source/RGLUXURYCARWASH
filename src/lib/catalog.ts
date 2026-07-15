@@ -7,6 +7,7 @@ export type ServiceWithPrices = {
   name: string;
   description: string | null;
   durationMin: number;
+  quoteOnly: boolean; // sur devis (pas de réservation directe)
   // map categoryId -> price
   prices: Record<string, number>;
 };
@@ -45,6 +46,7 @@ export async function getCatalog(): Promise<{
       name: s.name,
       description: s.description,
       durationMin: s.durationMin,
+      quoteOnly: s.quoteOnly,
       prices: Object.fromEntries(s.prices.map((p) => [p.categoryId, p.price])),
     })),
     options: options.map((o) => ({

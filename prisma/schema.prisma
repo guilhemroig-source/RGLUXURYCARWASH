@@ -36,9 +36,27 @@ model Service {
   description String?
   durationMin Int
   active      Boolean        @default(true)
+  quoteOnly   Boolean        @default(false) // sur devis : pas de réservation directe (ex. teintage)
   sortKey     Int            @default(0)
   prices      ServicePrice[]
   bookings    Booking[]
+}
+
+// Demandes de devis (prestations sur devis, ex. teintage de vitres)
+model QuoteRequest {
+  id            String   @id @default(cuid())
+  serviceName   String
+  categoryLabel String?
+  firstName     String
+  lastName      String?
+  phone         String
+  email         String
+  makeModel     String?
+  message       String?
+  status        String   @default("NEW") // NEW | HANDLED
+  createdAt     DateTime @default(now())
+
+  @@index([status])
 }
 
 // Prix d'un service pour une catégorie de véhicule (grille tarifaire)

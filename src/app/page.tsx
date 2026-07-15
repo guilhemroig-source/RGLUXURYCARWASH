@@ -106,18 +106,27 @@ export default async function HomePage() {
                       ~ {formatDuration(s.durationMin)}
                     </div>
                   </td>
-                  {categories.map((c, i) => (
+                  {s.quoteOnly ? (
                     <td
-                      key={c.id}
-                      className={`px-4 py-4 text-center font-semibold ${
-                        i === categories.length - 1 ? "rounded-r-xl" : ""
-                      }`}
+                      colSpan={categories.length}
+                      className="px-4 py-4 text-center font-semibold rounded-r-xl"
                     >
-                      {s.prices[c.id] != null
-                        ? formatPrice(s.prices[c.id])
-                        : "—"}
+                      <span className="text-accent">Sur devis</span>
                     </td>
-                  ))}
+                  ) : (
+                    categories.map((c, i) => (
+                      <td
+                        key={c.id}
+                        className={`px-4 py-4 text-center font-semibold ${
+                          i === categories.length - 1 ? "rounded-r-xl" : ""
+                        }`}
+                      >
+                        {s.prices[c.id] != null
+                          ? formatPrice(s.prices[c.id])
+                          : "—"}
+                      </td>
+                    ))
+                  )}
                 </tr>
               ))}
             </tbody>
