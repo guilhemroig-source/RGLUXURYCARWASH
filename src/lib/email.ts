@@ -245,6 +245,39 @@ export async function sendQuoteConfirmation(
   });
 }
 
+/** Notification au commerce : un prospect a abandonné à l'étape coordonnées. */
+export async function sendLeadNotificationToBusiness(data: {
+  firstName: string;
+  lastName?: string | null;
+  phone?: string | null;
+  email: string;
+  serviceName?: string | null;
+  categoryLabel?: string | null;
+  startISO?: string | null;
+}): Promise<void> {
+  const fullName = `${data.firstName} ${data.lastName ?? ""}`.trim();
+  const slot =
+    data.startISO && !Number.isNaN(new Date(data.startISO).getTime())
+      ? formatDateTime(new Date(data.startISO))
+      : null;
+  const body = `
+    <p>Un client a saisi ses coordonnées mais <strong>n'a pas finalisé sa réservation</strong>. Recontactez-le pour conclure&nbsp;:</p>
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      <tr><td style="padding:6px 0;color:#6b7280">Client</td><td style="text-align:right;font-weight:600">${fullName}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Téléphone</td><td style="text-align:right;font-weight:600">${data.phone ?? "—"}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Email</td><td style="text-align:right">${data.email}</td></tr>
+      ${data.serviceName ? `<tr><td style="padding:6px 0;color:#6b7280">Prestation</td><td style="text-align:right">${data.serviceName}${data.categoryLabel ? ` · ${data.categoryLabel}` : ""}</td></tr>` : ""}
+      ${slot ? `<tr><td style="padding:6px 0;color:#6b7280">Créneau visé</td><td style="text-align:right">${slot}</td></tr>` : ""}
+    </table>
+    <p style="font-size:13px;color:#6b7280;margin-top:16px">Un simple appel suffit souvent à transformer ce prospect en client. 📞</p>
+  `;
+  await sendEmail({
+    to: [{ email: BUSINESS.email, name: BUSINESS.name }],
+    subject: `Prospect à rappeler — ${fullName} (${data.phone ?? data.email})`,
+    html: layout("Réservation abandonnée", body),
+  });
+}
+
 /** Relance d'une réservation abandonnée (coordonnées saisies, non finalisée). */
 export async function sendAbandonedBookingEmail(data: {
   email: string | null;

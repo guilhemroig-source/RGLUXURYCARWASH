@@ -66,20 +66,34 @@ export function ReservationWizard({ categories, services, options }: Props) {
   const router = useRouter();
   const [leaveOpen, setLeaveOpen] = useState(false);
   const pendingHref = useRef<string | null>(null);
+  // Données à envoyer au commerce si le client abandonne (mises à jour à chaque rendu)
+  const leadRef = useRef<Record<string, unknown>>({});
+  const activeRef = useRef(false); // true = coordonnées valides saisies, pas finalisé
+  const guardArmed = useRef(false); // garde du bouton Retour armée
 
   // Une réservation est « en cours » dès que le client a commencé et ne l'a pas
   // finalisée : on le prévient avant de quitter la page.
   const dirty = step > 0 && !done && !quoteDone;
 
+  // Envoie les coordonnées du prospect au commerce (fiable même à la fermeture).
+  function fireLeadBeacon() {
+    if (!activeRef.current) return;
+    try {
+      navigator.sendBeacon("/api/lead", JSON.stringify(leadRef.current));
+    } catch {}
+  }
+
   useEffect(() => {
     if (!dirty) return;
 
-    // 1) Fermeture d'onglet / rechargement / URL saisie → dialogue natif
+    // 1) Fermeture d'onglet / rechargement → dialogue natif + capture prospect
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      fireLeadBeacon();
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", fireLeadBeacon);
 
     // 2) Clic sur un lien interne quittant la réservation → popup personnalisée
     const onClick = (e: MouseEvent) => {
@@ -98,17 +112,36 @@ export function ReservationWizard({ categories, services, options }: Props) {
     };
     document.addEventListener("click", onClick, true);
 
+    // 3) Bouton « Retour » du navigateur → popup de confirmation
+    window.history.pushState(null, "", window.location.href);
+    guardArmed.current = true;
+    const onPopState = () => {
+      if (!guardArmed.current) return;
+      // On ré-empile pour garder le client sur la page, puis on demande.
+      window.history.pushState(null, "", window.location.href);
+      pendingHref.current = "__BACK__";
+      setLeaveOpen(true);
+    };
+    window.addEventListener("popstate", onPopState);
+
     return () => {
+      guardArmed.current = false;
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", fireLeadBeacon);
       document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPopState);
     };
   }, [dirty]);
 
+  // « Oui, quitter » : on capture le prospect puis on quitte réellement.
   function confirmLeave() {
     setLeaveOpen(false);
+    guardArmed.current = false;
+    fireLeadBeacon();
     const href = pendingHref.current;
-    if (!href) return;
-    if (href.startsWith("http")) {
+    if (href === "__BACK__" || !href) {
+      window.location.href = "/";
+    } else if (href.startsWith("http")) {
       window.location.href = href;
     } else {
       router.push(href);
@@ -124,6 +157,22 @@ export function ReservationWizard({ categories, services, options }: Props) {
   const discount = voucher?.discount ?? 0;
   const finalPrice = price != null ? Math.max(0, price - discount) : undefined;
   const chosenOptions = options.filter((o) => (selectedOptions[o.id] ?? 0) > 0);
+
+  // Coordonnées valides = prospect capturable / notifiable au commerce
+  const contactValid =
+    !!firstName.trim() &&
+    phone.trim().length >= 6 &&
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+  leadRef.current = {
+    firstName,
+    lastName,
+    phone,
+    email,
+    serviceName: service?.name ?? null,
+    categoryLabel: category?.label ?? null,
+    startISO,
+  };
+  activeRef.current = dirty && contactValid;
 
   function applyVoucher() {
     if (!serviceId || !categoryId || !voucherCode.trim()) return;
@@ -294,23 +343,25 @@ export function ReservationWizard({ categories, services, options }: Props) {
             <div className="mx-auto w-12 h-12 rounded-full bg-accent/15 text-accent flex items-center justify-center text-2xl">
               !
             </div>
-            <h2 className="text-lg font-bold mt-4">Quitter la réservation ?</h2>
+            <h2 className="text-lg font-bold mt-4">
+              Êtes-vous sûr de vouloir quitter votre réservation&nbsp;?
+            </h2>
             <p className="text-sm text-muted mt-2">
               Votre rendez-vous n&apos;est pas encore confirmé. Si vous quittez
               maintenant, vos informations seront perdues.
             </p>
-            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+            <div className="mt-6 flex flex-col gap-2.5">
               <button
                 onClick={() => setLeaveOpen(false)}
-                className="flex-1 rounded-full bg-accent text-accent-fg font-semibold px-5 py-2.5 text-sm hover:opacity-90"
+                className="w-full rounded-full bg-accent text-accent-fg font-semibold px-5 py-3 text-sm hover:opacity-90"
               >
-                Rester sur la page
+                Non, je veux continuer à réserver
               </button>
               <button
                 onClick={confirmLeave}
-                className="flex-1 rounded-full border border-border font-medium px-5 py-2.5 text-sm text-muted hover:text-foreground hover:border-muted"
+                className="w-full rounded-full bg-border/60 text-muted font-medium px-5 py-2.5 text-sm hover:bg-border"
               >
-                Quitter quand même
+                Oui
               </button>
             </div>
           </div>
