@@ -58,6 +58,8 @@ export function ReservationWizard({ categories, services, options }: Props) {
 
   const [message, setMessage] = useState("");
   const [quoteDone, setQuoteDone] = useState(false);
+  // Type de demande au QUOTE_STEP : devis (teintage) ou disponibilité (samedi)
+  const [requestKind, setRequestKind] = useState<"DEVIS" | "DISPONIBILITE">("DEVIS");
 
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -230,6 +232,18 @@ export function ReservationWizard({ categories, services, options }: Props) {
     });
   }
 
+  // Choix de date : le samedi bascule en demande de disponibilité.
+  function pickDate(date: string) {
+    if (date && new Date(`${date}T00:00:00`).getDay() === 6) {
+      setDateStr(date);
+      setStartISO(null);
+      setRequestKind("DISPONIBILITE");
+      setStep(QUOTE_STEP);
+      return;
+    }
+    loadSlots(date);
+  }
+
   function submit() {
     if (!serviceId || !categoryId || !startISO) return;
     setError(null);
@@ -269,6 +283,8 @@ export function ReservationWizard({ categories, services, options }: Props) {
         email,
         makeModel,
         message,
+        kind: requestKind,
+        preferredDate: requestKind === "DISPONIBILITE" ? dateStr : undefined,
       });
       if (res.ok) {
         setQuoteDone(true);
@@ -284,11 +300,17 @@ export function ReservationWizard({ categories, services, options }: Props) {
         <div className="mx-auto w-14 h-14 rounded-full bg-success/15 text-success flex items-center justify-center text-3xl">
           ✓
         </div>
-        <h2 className="text-xl font-bold mt-4">Demande de devis envoyée !</h2>
+        <h2 className="text-xl font-bold mt-4">
+          {requestKind === "DISPONIBILITE"
+            ? "Demande de disponibilité envoyée !"
+            : "Demande de devis envoyée !"}
+        </h2>
         <p className="text-muted mt-2 text-sm">
           Merci {firstName}. Nous avons bien reçu votre demande pour{" "}
-          {service?.name}. Notre équipe vous recontacte très rapidement avec une
-          proposition personnalisée.
+          {service?.name}.{" "}
+          {requestKind === "DISPONIBILITE"
+            ? "Nous vérifions nos disponibilités du samedi et vous recontactons très rapidement pour confirmer votre créneau."
+            : "Notre équipe vous recontacte très rapidement avec une proposition personnalisée."}
         </p>
         <div className="mt-6">
           <Link
@@ -400,12 +422,23 @@ export function ReservationWizard({ categories, services, options }: Props) {
       )}
 
       <div className="bg-card rounded-2xl shadow-sm p-6">
-        {/* Mode devis : formulaire de demande (prestations « sur devis ») */}
+        {/* Mode demande : devis (teintage) ou disponibilité (samedi) */}
         {step === QUOTE_STEP && (
-          <Section title="Demander un devis">
+          <Section
+            title={
+              requestKind === "DISPONIBILITE"
+                ? "Demander la disponibilité du samedi"
+                : "Demander un devis"
+            }
+          >
             <p className="text-sm text-muted -mt-2 mb-4">
-              {service?.name} — tarif sur devis. Laissez-nous vos coordonnées,
-              nous vous recontactons rapidement.
+              {requestKind === "DISPONIBILITE"
+                ? `Le samedi est sur demande. Laissez-nous vos coordonnées, nous vous confirmons rapidement un créneau${
+                    dateStr
+                      ? ` pour le ${new Date(`${dateStr}T00:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`
+                      : ""
+                  }.`
+                : `${service?.name} — tarif sur devis. Laissez-nous vos coordonnées, nous vous recontactons rapidement.`}
             </p>
             <div className="grid sm:grid-cols-2 gap-3">
               <Field label="Prénom *" value={firstName} onChange={setFirstName} />
@@ -422,7 +455,11 @@ export function ReservationWizard({ categories, services, options }: Props) {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={3}
-                placeholder="Type de teintage souhaité, teinte, vitres concernées…"
+                placeholder={
+                  requestKind === "DISPONIBILITE"
+                    ? "Créneau souhaité (matin/après-midi), précisions…"
+                    : "Type de teintage souhaité, teinte, vitres concernées…"
+                }
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent"
               />
             </div>
@@ -436,8 +473,12 @@ export function ReservationWizard({ categories, services, options }: Props) {
             <div className="flex items-center justify-between mt-6">
               <BackButton
                 onClick={() => {
-                  setServiceId(null);
-                  setStep(1);
+                  if (requestKind === "DISPONIBILITE") {
+                    setStep(3);
+                  } else {
+                    setServiceId(null);
+                    setStep(1);
+                  }
                 }}
               />
               <button
@@ -450,7 +491,11 @@ export function ReservationWizard({ categories, services, options }: Props) {
                 }
                 className="rounded-full bg-accent text-accent-fg font-semibold px-7 py-2.5 text-sm hover:opacity-90 disabled:opacity-50"
               >
-                {pending ? "Envoi…" : "Envoyer ma demande de devis"}
+                {pending
+                  ? "Envoi…"
+                  : requestKind === "DISPONIBILITE"
+                    ? "Envoyer ma demande de disponibilité"
+                    : "Envoyer ma demande de devis"}
               </button>
             </div>
           </Section>
@@ -489,6 +534,7 @@ export function ReservationWizard({ categories, services, options }: Props) {
                     key={s.id}
                     onClick={() => {
                       setServiceId(s.id);
+                      if (s.quoteOnly) setRequestKind("DEVIS");
                       setStep(s.quoteOnly ? QUOTE_STEP : 2);
                     }}
                     className={`w-full rounded-xl border p-4 text-left flex items-start justify-between gap-4 transition hover:border-accent ${
@@ -563,9 +609,12 @@ export function ReservationWizard({ categories, services, options }: Props) {
               type="date"
               min={todayStr()}
               value={dateStr}
-              onChange={(e) => loadSlots(e.target.value)}
+              onChange={(e) => pickDate(e.target.value)}
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent"
             />
+            <p className="text-xs text-muted mt-1.5">
+              Le samedi&nbsp;: sur demande de disponibilité.
+            </p>
 
             <div className="mt-4">
               {pending && <p className="text-sm text-muted">Recherche des créneaux…</p>}

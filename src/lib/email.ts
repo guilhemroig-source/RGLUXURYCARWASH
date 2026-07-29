@@ -1,5 +1,5 @@
 import { BUSINESS } from "@/lib/business";
-import { formatPrice, formatDateTime } from "@/lib/format";
+import { formatPrice, formatDateTime, formatDate } from "@/lib/format";
 
 const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 
@@ -191,8 +191,10 @@ export async function sendAppointmentReminder(data: {
 }
 
 export type QuoteEmailData = {
+  kind?: "DEVIS" | "DISPONIBILITE";
   serviceName: string;
   categoryLabel?: string | null;
+  preferredDate?: string | null; // YYYY-MM-DD (demande de disponibilité)
   firstName: string;
   lastName?: string | null;
   phone: string;
@@ -201,36 +203,59 @@ export type QuoteEmailData = {
   message?: string | null;
 };
 
-/** Notification interne au commerce : nouvelle demande de devis. */
+function prettyDate(d?: string | null): string | null {
+  if (!d) return null;
+  const date = new Date(`${d}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatDate(date);
+}
+
+/** Notification interne au commerce : nouvelle demande (devis ou disponibilité). */
 export async function sendQuoteRequestToBusiness(
   data: QuoteEmailData,
 ): Promise<void> {
+  const isDispo = data.kind === "DISPONIBILITE";
   const fullName = `${data.firstName} ${data.lastName ?? ""}`.trim();
+  const dateLabel = prettyDate(data.preferredDate);
   const body = `
-    <p>Nouvelle demande de devis reçue&nbsp;:</p>
+    <p>${isDispo ? "Nouvelle demande de disponibilité (samedi) reçue" : "Nouvelle demande de devis reçue"}&nbsp;:</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px">
       <tr><td style="padding:6px 0;color:#6b7280">Prestation</td><td style="text-align:right;font-weight:600">${data.serviceName}</td></tr>
       ${data.categoryLabel ? `<tr><td style="padding:6px 0;color:#6b7280">Véhicule</td><td style="text-align:right">${data.categoryLabel}</td></tr>` : ""}
+      ${isDispo && dateLabel ? `<tr><td style="padding:6px 0;color:#6b7280">Jour souhaité</td><td style="text-align:right;font-weight:600">${dateLabel}</td></tr>` : ""}
       ${data.makeModel ? `<tr><td style="padding:6px 0;color:#6b7280">Modèle</td><td style="text-align:right">${data.makeModel}</td></tr>` : ""}
       <tr><td style="padding:6px 0;color:#6b7280">Client</td><td style="text-align:right;font-weight:600">${fullName}</td></tr>
       <tr><td style="padding:6px 0;color:#6b7280">Téléphone</td><td style="text-align:right">${data.phone}</td></tr>
       <tr><td style="padding:6px 0;color:#6b7280">Email</td><td style="text-align:right">${data.email}</td></tr>
     </table>
     ${data.message ? `<p style="margin-top:12px"><strong>Message&nbsp;:</strong><br/>${data.message}</p>` : ""}
-    <p style="font-size:13px;color:#6b7280;margin-top:16px">Recontactez le client pour établir le devis.</p>
+    <p style="font-size:13px;color:#6b7280;margin-top:16px">${isDispo ? "Recontactez le client pour confirmer le créneau du samedi." : "Recontactez le client pour établir le devis."}</p>
   `;
   await sendEmail({
     to: [{ email: BUSINESS.email, name: BUSINESS.name }],
-    subject: `Nouvelle demande de devis — ${data.serviceName}`,
-    html: layout("Demande de devis", body),
+    subject: isDispo
+      ? `Demande de disponibilité samedi — ${data.serviceName}${dateLabel ? ` (${dateLabel})` : ""}`
+      : `Nouvelle demande de devis — ${data.serviceName}`,
+    html: layout(isDispo ? "Demande de disponibilité" : "Demande de devis", body),
   });
 }
 
-/** Accusé de réception envoyé au client après sa demande de devis. */
+/** Accusé de réception envoyé au client après sa demande. */
 export async function sendQuoteConfirmation(
   data: QuoteEmailData,
 ): Promise<void> {
-  const body = `
+  const isDispo = data.kind === "DISPONIBILITE";
+  const dateLabel = prettyDate(data.preferredDate);
+  const body = isDispo
+    ? `
+    <p>Bonjour ${data.firstName},</p>
+    <p>Nous avons bien reçu votre demande de disponibilité pour un <strong>${data.serviceName}</strong>${
+      dateLabel ? ` le <strong>${dateLabel}</strong>` : " un samedi"
+    }.</p>
+    <p>Le samedi fonctionne sur demande&nbsp;: nous vérifions nos disponibilités et vous recontactons très rapidement pour confirmer votre créneau.</p>
+    <p style="font-size:13px;color:#6b7280">Une question&nbsp;? Appelez-nous au ${BUSINESS.phone}.</p>
+  `
+    : `
     <p>Bonjour ${data.firstName},</p>
     <p>Nous avons bien reçu votre demande de devis pour&nbsp;: <strong>${data.serviceName}</strong>${
       data.categoryLabel ? ` (${data.categoryLabel})` : ""
@@ -240,8 +265,13 @@ export async function sendQuoteConfirmation(
   `;
   await sendEmail({
     to: [{ email: data.email, name: data.firstName }],
-    subject: `Votre demande de devis — ${BUSINESS.name}`,
-    html: layout("Demande de devis reçue ✓", body),
+    subject: isDispo
+      ? `Votre demande de disponibilité — ${BUSINESS.name}`
+      : `Votre demande de devis — ${BUSINESS.name}`,
+    html: layout(
+      isDispo ? "Demande de disponibilité reçue ✓" : "Demande de devis reçue ✓",
+      body,
+    ),
   });
 }
 

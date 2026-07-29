@@ -45,8 +45,10 @@ model Service {
 // Demandes de devis (prestations sur devis, ex. teintage de vitres)
 model QuoteRequest {
   id            String   @id @default(cuid())
+  kind          String   @default("DEVIS") // DEVIS (teintage) | DISPONIBILITE (samedi)
   serviceName   String
   categoryLabel String?
+  preferredDate String? // date souhaitée (demande de disponibilité samedi)
   firstName     String
   lastName      String?
   phone         String

@@ -95,6 +95,13 @@ export async function createReservation(
   if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) {
     return { ok: false, error: "Créneau invalide ou passé." };
   }
+  // Le samedi n'est pas réservable en ligne : demande de disponibilité requise.
+  if (start.getDay() === 6) {
+    return {
+      ok: false,
+      error: "Le samedi est sur demande de disponibilité, pas de réservation directe.",
+    };
+  }
   const result = await placeBooking({ ...input, email }, "ONLINE");
   // Réservation finalisée → le prospect n'a plus besoin d'être relancé.
   if (result.ok) {
@@ -129,18 +136,26 @@ export type QuoteInput = {
   email: string;
   makeModel?: string;
   message?: string;
+  kind?: "DEVIS" | "DISPONIBILITE";
+  preferredDate?: string; // YYYY-MM-DD (demande de disponibilité samedi)
 };
 
 export type QuoteResult = { ok: true } | { ok: false; error: string };
 
+// "YYYY-MM-DD" → true si c'est un samedi
+function isSaturday(dateStr: string): boolean {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return !Number.isNaN(d.getTime()) && d.getDay() === 6;
+}
+
 /**
- * Enregistre une demande de devis pour une prestation « sur devis » (teintage).
- * Vérifie que la prestation est bien en mode devis, stocke la demande, et
- * envoie une notification au commerce + un accusé au client.
+ * Enregistre une demande de devis (teintage « sur devis ») ou une demande de
+ * disponibilité (samedi). Stocke la demande + notifie le commerce et le client.
  */
 export async function createQuoteRequest(
   input: QuoteInput,
 ): Promise<QuoteResult> {
+  const kind = input.kind ?? "DEVIS";
   const email = (input.email ?? "").trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return { ok: false, error: "Un email valide est obligatoire." };
@@ -153,8 +168,15 @@ export async function createQuoteRequest(
     where: { id: input.serviceId },
     select: { name: true, active: true, quoteOnly: true },
   });
-  if (!service || !service.active || !service.quoteOnly) {
+  if (!service || !service.active) {
     return { ok: false, error: "Prestation indisponible." };
+  }
+  // Devis : réservé aux prestations « sur devis ». Disponibilité : jour = samedi.
+  if (kind === "DEVIS" && !service.quoteOnly) {
+    return { ok: false, error: "Prestation indisponible." };
+  }
+  if (kind === "DISPONIBILITE" && (!input.preferredDate || !isSaturday(input.preferredDate))) {
+    return { ok: false, error: "Date de disponibilité invalide." };
   }
 
   let categoryLabel: string | null = null;
@@ -167,8 +189,10 @@ export async function createQuoteRequest(
   }
 
   const data = {
+    kind,
     serviceName: service.name,
     categoryLabel,
+    preferredDate: kind === "DISPONIBILITE" ? (input.preferredDate ?? null) : null,
     firstName: input.firstName.trim(),
     lastName: input.lastName?.trim() || null,
     phone: input.phone.trim(),
