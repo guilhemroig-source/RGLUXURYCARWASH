@@ -61,6 +61,19 @@ model QuoteRequest {
   @@index([status])
 }
 
+// --- Analytics maison (pages vues, sans cookie) ---
+model PageView {
+  id          String   @id @default(cuid())
+  path        String // ex. "/", "/reservation"
+  referrer    String? // domaine externe d'origine (host), sinon null
+  visitorHash String // hash anonyme rotatif quotidien (IP+UA+sel du jour)
+  device      String? // mobile | desktop
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorHash])
+}
+
 // Prix d'un service pour une catégorie de véhicule (grille tarifaire)
 model ServicePrice {
   id         String          @id @default(cuid())

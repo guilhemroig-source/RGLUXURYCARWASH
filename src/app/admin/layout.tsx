@@ -28,6 +28,9 @@ export default async function AdminLayout({
               <Link href="/admin" className="hover:text-white">
                 Tableau de bord
               </Link>
+              <Link href="/admin/analytics" className="hover:text-white">
+                Trafic
+              </Link>
               <Link href="/admin/agenda" className="hover:text-white">
                 Agenda
               </Link>
