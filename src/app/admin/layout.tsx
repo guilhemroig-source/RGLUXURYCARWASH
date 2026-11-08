@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAuth } from "@/lib/auth-guard";
 import { Logo } from "@/components/logo";
+import { PaymentNotice } from "@/components/payment-notice";
 import { logout } from "./actions";
 
 export const metadata = {
@@ -17,6 +18,7 @@ export default async function AdminLayout({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <PaymentNotice />
       <header className="bg-primary text-white print:hidden">
         <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-6">
