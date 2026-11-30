@@ -4,7 +4,6 @@ import { formatPrice, formatDuration } from "@/lib/format";
 import { BUSINESS } from "@/lib/business";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { WheelPopup } from "@/components/wheel-popup";
 import { HeroReviews } from "@/components/hero-reviews";
 import { StructuredData } from "@/components/structured-data";
 
@@ -176,7 +175,6 @@ export default async function HomePage() {
       </section>
 
       <SiteFooter />
-      <WheelPopup />
     </>
   );
 }

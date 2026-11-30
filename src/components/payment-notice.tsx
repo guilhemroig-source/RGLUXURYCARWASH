@@ -17,21 +17,15 @@ export function PaymentNotice() {
 
   useEffect(() => {
     if (disabled) return;
-    // S'affiche une fois par session (donc à chaque nouvelle connexion).
-    try {
-      if (sessionStorage.getItem("rg_payment_notice_seen") === "1") return;
-    } catch {}
+    // S'affiche systématiquement à chaque chargement de la console (chaque connexion).
     setOpen(true);
   }, [disabled]);
 
   if (disabled || !open) return null;
 
-  const close = () => {
-    try {
-      sessionStorage.setItem("rg_payment_notice_seen", "1");
-    } catch {}
-    setOpen(false);
-  };
+  // Fermeture autorisée pour pouvoir utiliser la console, mais l'avis
+  // réapparaît à chaque nouvelle connexion / rechargement.
+  const close = () => setOpen(false);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
