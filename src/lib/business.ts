@@ -3,13 +3,13 @@ export const BUSINESS = {
   name: "RG Luxury Car Wash",
   tagline: "Nettoyage automobile haut de gamme à Narbonne",
   address: "PROVILOG — ZI La Coupe, Rue Antoine Laurent de Lavoisier, 11100 Narbonne",
-  phone: "07 56 97 10 33",
-  phoneHref: "tel:+33756971033",
+  phone: "06 44 64 21 14",
+  phoneHref: "tel:+33644642114",
   email: "contact@rgluxurycarwash.com",
   googleReviewUrl: "https://g.page/r/CUXsCiy1F2FxEAE/review",
   hoursLabel: [
     { days: "Lundi – Vendredi", hours: "7h00 – 18h00" },
-    { days: "Samedi", hours: "8h00 – 17h00" },
+    { days: "Samedi", hours: "Sur rendez-vous" },
     { days: "Dimanche", hours: "Fermé" },
   ],
 
@@ -31,7 +31,7 @@ export const BUSINESS = {
       opens: "07:00",
       closes: "18:00",
     },
-    { days: ["Saturday"], opens: "08:00", closes: "17:00" },
+    // Samedi : uniquement sur rendez-vous (pas d'horaires fixes affichés aux moteurs)
   ],
 } as const;
 
